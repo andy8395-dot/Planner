@@ -1,0 +1,238 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Planner</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 24px 16px;
+  background: #f4f3ef;
+  color: #292e2b;
+  font-family: Arial, sans-serif;
+}
+.container { max-width: 620px; margin: auto; }
+h1 { font-size: 30px; margin-bottom: 5px; }
+.subtitle { color: #777; margin-bottom: 25px; }
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+.stats { display: flex; gap: 10px; }
+.stat {
+  flex: 1;
+  background: #f1f2ed;
+  padding: 14px;
+  border-radius: 10px;
+}
+.stat strong { display: block; font-size: 25px; }
+.stat span { color: #777; font-size: 12px; }
+input, textarea {
+  width: 100%;
+  padding: 13px;
+  margin: 6px 0 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font: inherit;
+}
+button {
+  padding: 11px 15px;
+  border: 0;
+  border-radius: 8px;
+  background: #465b4b;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+button:disabled { opacity: .4; }
+.filters { display: flex; gap: 8px; margin-bottom: 15px; }
+.filters button { background: #eee; color: #444; }
+.filters button.active { background: #465b4b; color: white; }
+.task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid #eee;
+}
+.task input { width: 19px; height: 19px; margin: 0; }
+.task-info { flex: 1; min-width: 0; }
+.task-info small { display: block; color: #888; margin-top: 5px; }
+.task.done .task-name { text-decoration: line-through; color: #999; }
+.delete { background: #f4eeee; color: #925555; padding: 8px 11px; }
+.empty { color: #888; padding: 15px 0; }
+h2 { font-size: 19px; margin-top: 0; }
+#notes { min-height: 110px; resize: vertical; }
+.footer { color: #888; font-size: 12px; text-align: center; padding: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>My Planner</h1>
+  <div class="subtitle" id="today"></div>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><strong id="remaining">0</strong><span>To do</span></div>
+      <div class="stat"><strong id="completed">0</strong><span>Completed</span></div>
+      <div class="stat"><strong id="total">0</strong><span>Total tasks</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Add a task</h2>
+    <input id="taskName" placeholder="What needs doing?">
+    <input id="taskDate" type="date">
+    <button id="addButton" onclick="addTask()">+ Add task</button>
+  </div>
+
+  <div class="card">
+    <h2>Your tasks</h2>
+    <div class="filters">
+      <button class="active" onclick="setFilter('all',this)">All</button>
+      <button onclick="setFilter('open',this)">To do</button>
+      <button onclick="setFilter('done',this)">Completed</button>
+    </div>
+    <div id="taskList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Quick notes</h2>
+    <textarea id="notes" placeholder="Write down ideas, reminders or anything you don't want to forget..."></textarea>
+    <small style="color:#888">Notes save automatically.</small>
+  </div>
+
+  <div class="footer">My Planner · Your personal space</div>
+</div>
+
+<script>
+const KEY = "my-planner-data-v1";
+let data = JSON.parse(localStorage.getItem(KEY) || '{"tasks":[],"notes":""}');
+let filter = "all";
+
+function todayString() {
+  const d = new Date();
+  return d.getFullYear() + "-" +
+    String(d.getMonth()+1).padStart(2,"0") + "-" +
+    String(d.getDate()).padStart(2,"0");
+}
+
+document.getElementById("today").textContent =
+  new Date().toLocaleDateString("en-GB", {
+    weekday:"long", day:"numeric", month:"long", year:"numeric"
+  });
+
+document.getElementById("taskDate").value = todayString();
+document.getElementById("notes").value = data.notes || "";
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(data));
+  render();
+}
+
+function addTask() {
+  const name = document.getElementById("taskName").value.trim();
+  const date = document.getElementById("taskDate").value;
+  if (!name) return alert("Please enter a task.");
+  data.tasks.push({
+    id: Date.now() + Math.random(),
+    name, date, done:false
+  });
+  document.getElementById("taskName").value = "";
+  save();
+}
+
+document.getElementById("taskName").addEventListener("keydown", e => {
+  if (e.key === "Enter") addTask();
+});
+
+function toggleTask(id) {
+  const task = data.tasks.find(t => t.id === id);
+  if (task) task.done = !task.done;
+  save();
+}
+
+function deleteTask(id) {
+  if (!confirm("Delete this task?")) return;
+  data.tasks = data.tasks.filter(t => t.id !== id);
+  save();
+}
+
+function setFilter(value, button) {
+  filter = value;
+  document.querySelectorAll(".filters button").forEach(b => b.classList.remove("active"));
+  button.classList.add("active");
+  render();
+}
+
+function render() {
+  const list = document.getElementById("taskList");
+  const tasks = [...data.tasks].sort((a,b) =>
+    (a.date || "9999").localeCompare(b.date || "9999")
+  );
+
+  document.getElementById("remaining").textContent =
+    data.tasks.filter(t => !t.done).length;
+  document.getElementById("completed").textContent =
+    data.tasks.filter(t => t.done).length;
+  document.getElementById("total").textContent = data.tasks.length;
+
+  const shown = tasks.filter(t =>
+    filter === "all" || (filter === "open" && !t.done) ||
+    (filter === "done" && t.done)
+  );
+
+  list.innerHTML = "";
+  if (!shown.length) {
+    list.innerHTML = '<div class="empty">Nothing here yet.</div>';
+    return;
+  }
+
+  shown.forEach(t => {
+    const item = document.createElement("div");
+    item.className = "task" + (t.done ? " done" : "");
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = t.done;
+    checkbox.addEventListener("change", () => toggleTask(t.id));
+
+    const info = document.createElement("div");
+    info.className = "task-info";
+
+    const name = document.createElement("div");
+    name.className = "task-name";
+    name.textContent = t.name;
+
+    const date = document.createElement("small");
+    date.textContent = t.date
+      ? new Date(t.date + "T12:00:00").toLocaleDateString("en-GB",
+          {day:"numeric",month:"short",year:"numeric"})
+      : "No date";
+
+    info.append(name,date);
+
+    const del = document.createElement("button");
+    del.className = "delete";
+    del.textContent = "Delete";
+    del.addEventListener("click", () => deleteTask(t.id));
+
+    item.append(checkbox,info,del);
+    list.append(item);
+  });
+}
+
+document.getElementById("notes").addEventListener("input", e => {
+  data.notes = e.target.value;
+  localStorage.setItem(KEY, JSON.stringify(data));
+});
+
+render();
+</script>
+</body>
+</html>
